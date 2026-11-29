@@ -159,8 +159,9 @@ fi
 info "4. changelogs"
 for r in "${ENGINE[@]}" "${MCP[@]}"; do
   has_work "$r" || continue
-  if [[ " ${ENGINE[*]} " == *" $r "* ]] && changelog_rolled "$r" "$VERSION"; then
-    ok "$r: changelog already rolled for $VERSION (resuming)"; continue
+  if [[ " ${ENGINE[*]} " == *" $r "* ]]; then rv="$VERSION"; else rv="$(pyproject_version "$r")"; fi
+  if changelog_rolled "$r" "$rv"; then
+    ok "$r: changelog already rolled for $rv (resuming)"; continue
   fi
   unreleased_nonempty "$r" && ok "$r: [Unreleased] has entries" || bad "$r: CHANGELOG [Unreleased] is empty; add what changed"
 done
@@ -200,7 +201,8 @@ else
       && ok "VectorStep tests pass" || bad "VectorStep tests failed (see /tmp/cut-release-vs-tests.log)"
   fi
   if has_work VectorStep-Gateway; then
-    (cd "$(repo_path VectorStep-Gateway)" && DO_NOT_TRACK=1 python3 -m pytest -q >/tmp/cut-release-gw-tests.log 2>&1) \
+    gw_py="$(repo_path VectorStep-Gateway)/.venv/bin/python"; [ -x "$gw_py" ] || gw_py=python3
+    (cd "$(repo_path VectorStep-Gateway)" && DO_NOT_TRACK=1 "$gw_py" -m pytest -q >/tmp/cut-release-gw-tests.log 2>&1) \
       && ok "Gateway tests pass" || bad "Gateway tests failed (see /tmp/cut-release-gw-tests.log)"
   fi
 fi
