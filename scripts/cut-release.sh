@@ -24,6 +24,8 @@
 #   - the website release notes have a "## vX.Y.Z" entry, and the site builds (links + notes check)
 #   - each changed MCP package has a bumped pyproject version and an "MCP X.Y.Z" notes entry
 #   - a LinkedIn draft exists in DevDocs release-posts/ (unless --skip-post)
+#   - each releasing repo's local venv matches its requirements.txt (check-venv-pins.py; --skip-tests
+#     does not skip this)
 #   - local tests pass (unless --skip-tests)
 #   - Docker is running, for the arm64 native build (unless --skip-arm64)
 #
@@ -193,6 +195,27 @@ else
   bad "VectorStep-Website has no node_modules; run npm install there"
 fi
 
+# Tests only mean something against the versions that ship. Runs in --dry-run and with --skip-tests.
+check_pins() {  # repo venv-dir (relative to the repo)
+  local r="$1" venv req py out
+  venv="$(repo_path "$r")/$2"; req="$(repo_path "$r")/requirements.txt"; py="$venv/bin/python"
+  if [ ! -x "$py" ]; then
+    bad "$r: no venv at $venv; create it: python3 -m venv $venv && $py -m pip install -r $req"
+    return 0
+  fi
+  if out="$("$py" -I "$SCRIPT_DIR/check-venv-pins.py" "$req" 2>&1)"; then
+    ok "$r: venv matches requirements.txt"
+  else
+    printf '%s\n' "$out" | sed 's/^/          /'
+    bad "$r: venv does not match requirements.txt; fix with: $py -m pip install -r $req"
+  fi
+}
+info "5b. local environments match the pins"
+if has_work VectorStep; then check_pins VectorStep service/.venv; fi
+for r in VectorStep-Gateway "${MCP[@]}"; do
+  if has_work "$r"; then check_pins "$r" .venv; fi
+done
+
 info "6. tests"
 if [ "$SKIP_TESTS" = 1 ]; then echo "  skipped (--skip-tests); CI still runs them on each PR"
 else
@@ -201,8 +224,7 @@ else
       && ok "VectorStep tests pass" || bad "VectorStep tests failed (see /tmp/cut-release-vs-tests.log)"
   fi
   if has_work VectorStep-Gateway; then
-    gw_py="$(repo_path VectorStep-Gateway)/.venv/bin/python"; [ -x "$gw_py" ] || gw_py=python3
-    (cd "$(repo_path VectorStep-Gateway)" && DO_NOT_TRACK=1 "$gw_py" -m pytest -q >/tmp/cut-release-gw-tests.log 2>&1) \
+    (cd "$(repo_path VectorStep-Gateway)" && DO_NOT_TRACK=1 .venv/bin/python -m pytest -q >/tmp/cut-release-gw-tests.log 2>&1) \
       && ok "Gateway tests pass" || bad "Gateway tests failed (see /tmp/cut-release-gw-tests.log)"
   fi
 fi
