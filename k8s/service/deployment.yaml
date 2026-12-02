@@ -50,7 +50,7 @@ spec:
       initContainers:
         - name: init-data-dirs
           image: ghcr.io/bantex01/vectorstep:latest
-          command: ["sh", "-c", "mkdir -p /data/db /data/artifacts /data/logs /data/pipelines /data/steps /data/security_policies"]
+          command: ["sh", "-c", "mkdir -p /data/db /data/artifacts /data/logs /data/pipelines /data/steps /data/security_policies /data/sources"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
