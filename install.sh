@@ -311,7 +311,7 @@ if [ "$NATIVE" = 1 ]; then
   # Seed samples on first install only — parity with the container path's
   # seed_from_image, which always populates these on a fresh install.
   if [ "$FRESH_CONFIG" = 1 ]; then
-    for d in pipelines steps webhooks; do
+    for d in pipelines steps context webhooks; do
       if [ -d "$VS_STAGE/samples/$d" ] && [ -z "$(ls -A "$VARLIB/vectorstep/$d" 2>/dev/null)" ]; then
         cp -a "$VS_STAGE/samples/$d/." "$VARLIB/vectorstep/$d/" 2>/dev/null || true
         chown -R "$NATIVE_USER:$NATIVE_USER" "$VARLIB/vectorstep/$d"
@@ -727,6 +727,7 @@ GW_IMAGE="$("${COMPOSE[@]}" config --images </dev/null 2>/dev/null | grep -m1 '/
 
 [ -n "$VS_IMAGE" ] && seed_from_image "$VS_IMAGE" /app/samples/pipelines "$INSTALL_DIR/pipelines" "pipelines"
 [ -n "$VS_IMAGE" ] && seed_from_image "$VS_IMAGE" /app/samples/steps     "$INSTALL_DIR/steps"     "steps"
+[ -n "$VS_IMAGE" ] && seed_from_image "$VS_IMAGE" /app/samples/context   "$INSTALL_DIR/context"   "context"
 [ -n "$VS_IMAGE" ] && seed_from_image "$VS_IMAGE" /app/samples/webhooks  "$INSTALL_DIR/webhooks"  "webhooks"
 if [ "$WITH_GATEWAY" = 1 ] && [ -n "$GW_IMAGE" ]; then
   seed_from_image "$GW_IMAGE" /app/samples/agents "$INSTALL_DIR/agents" "agents"
