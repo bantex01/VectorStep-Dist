@@ -58,6 +58,11 @@ data:
     # (see https://vectorstep.io/docs/operations/changing-config-on-kubernetes/).
     security_policies_dir: /data/security_policies
 
+    # Mapped webhook sources (see https://vectorstep.io/docs/guides/writing-a-source-mapping/).
+    # Like security_policies_dir above, the default is not on the PVC, so without this
+    # line a source created through the API or MCP is lost on the next pod restart.
+    sources_dir: /data/sources
+
     artifacts:
       dir: /data/artifacts
 
