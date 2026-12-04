@@ -223,7 +223,7 @@ if [ "$NATIVE" = 1 ]; then
   id -u "$NATIVE_USER" >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin "$NATIVE_USER"
 
   mkdir -p "$OPT" "$ETC/vectorstep" \
-    "$VARLIB/vectorstep"/{db,artifacts,pipelines,steps,webhooks} \
+    "$VARLIB/vectorstep"/{db,artifacts,pipelines,steps,context,webhooks} \
     "$VARLOG/vectorstep"
   [ "$WITH_GATEWAY" = 1 ] && mkdir -p "$ETC/vectorstep-gateway" "$VARLIB/vectorstep-gateway"/{identity,agents,skills} "$VARLOG/vectorstep-gateway"
   chown -R "$NATIVE_USER:$NATIVE_USER" "$VARLIB" "$VARLOG"
@@ -298,6 +298,7 @@ if [ "$NATIVE" = 1 ]; then
     sed -i \
       -e "s|^pipeline_config_dir: \./pipelines|pipeline_config_dir: $VARLIB/vectorstep/pipelines|" \
       -e "s|^step_library_dir: \./steps|step_library_dir: $VARLIB/vectorstep/steps|" \
+      -e "s|^context_dir: \./context|context_dir: $VARLIB/vectorstep/context|" \
       -e "s|:///\./runs\.db|:///$VARLIB/vectorstep/db/runs.db|" \
       -e "s|^  dir: \./logs|  dir: $VARLOG/vectorstep|" \
       -e "s|^  dir: \./artifacts|  dir: $VARLIB/vectorstep/artifacts|" \
@@ -446,6 +447,7 @@ EOF
   [ "$WITH_GATEWAY" = 1 ] && echo "    Gateway config: $ETC/vectorstep-gateway/config.yaml"
   echo "    Pipelines    : $VARLIB/vectorstep/pipelines"
   echo "    Steps        : $VARLIB/vectorstep/steps"
+  echo "    Context files: $VARLIB/vectorstep/context"
   [ "$WITH_GATEWAY" = 1 ] && echo "    Agents       : $VARLIB/vectorstep-gateway/agents"
   [ "$WITH_GATEWAY" = 1 ] && echo "    Skills       : $VARLIB/vectorstep-gateway/skills"
   echo "    Manage with  : systemctl status|restart|stop vectorstep vectorstep-gateway"
@@ -488,7 +490,7 @@ log "preflight ok (docker $(docker version --format '{{.Server.Version}}' 2>/dev
 
 # --- Fetch stack files -----------------------------------------------------
 
-mkdir -p "$INSTALL_DIR/config" "$INSTALL_DIR/pipelines" "$INSTALL_DIR/steps" "$INSTALL_DIR/scripts"
+mkdir -p "$INSTALL_DIR/config" "$INSTALL_DIR/pipelines" "$INSTALL_DIR/steps" "$INSTALL_DIR/context" "$INSTALL_DIR/scripts"
 [ "$WITH_GATEWAY" = 1 ] && mkdir -p "$INSTALL_DIR/agents" "$INSTALL_DIR/skills"
 cd "$INSTALL_DIR"
 
@@ -793,6 +795,7 @@ echo "    API docs     : http://localhost:$PORT/docs"
 echo "    Installed in : $INSTALL_DIR"
 echo "    Pipelines    : $INSTALL_DIR/pipelines   (edit on the host; the container sees them)"
 echo "    Steps        : $INSTALL_DIR/steps"
+echo "    Context files: $INSTALL_DIR/context  (CSV/JSON/YAML/text a pipeline reads as context.<name>)"
 echo "    Shell scripts: $INSTALL_DIR/scripts  (disabled by default; see security.shell_steps in config.yaml)"
 [ "$WITH_GATEWAY" = 1 ] && echo "    Agents       : $INSTALL_DIR/agents"
 [ "$WITH_GATEWAY" = 1 ] && echo "    Skills       : $INSTALL_DIR/skills"

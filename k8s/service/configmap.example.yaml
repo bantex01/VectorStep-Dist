@@ -63,6 +63,10 @@ data:
     # line a source created through the API or MCP is lost on the next pod restart.
     sources_dir: /data/sources
 
+    # Files a pipeline reads as context.<name> (CSV, JSON, YAML, Markdown, text), read when a
+    # run starts. See https://vectorstep.io/docs/concepts/context-files/.
+    context_dir: /data/context
+
     artifacts:
       dir: /data/artifacts
 
