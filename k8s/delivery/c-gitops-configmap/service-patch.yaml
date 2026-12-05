@@ -5,6 +5,10 @@
 # After this, pipelines and steps come from the ConfigMaps that apply.sh
 # maintains, mounted read-only over /data/pipelines and /data/steps, and a
 # `config-reloader` sidecar hot-reloads the service whenever they change.
+# Context files (files a pipeline reads as context.<name>) come from the vectorstep-context
+# ConfigMap, mounted at /data/context. It is `optional`, so an install that has none still
+# starts, and it is deliberately NOT in WATCH_DIRS: the files are read when a run starts.
+# Set `context_dir: /data/context` in the service config (configmap.example.yaml has it).
 # Also set `writes_enabled: false` in the service's config.yaml: the mounts are
 # read-only, so the write API can't work, and this makes it say so clearly.
 #
@@ -17,6 +21,7 @@ spec:
           volumeMounts:
             - { name: pipelines, mountPath: /data/pipelines, readOnly: true }
             - { name: steps, mountPath: /data/steps, readOnly: true }
+            - { name: context, mountPath: /data/context, readOnly: true }
         - name: config-reloader
           image: ghcr.io/bantex01/vectorstep:latest
           command: ["python", "/reloader/reloader.py"]
@@ -43,5 +48,7 @@ spec:
           configMap: { name: vectorstep-pipelines }
         - name: steps
           configMap: { name: vectorstep-steps }
+        - name: context
+          configMap: { name: vectorstep-context, optional: true }
         - name: reloader
           configMap: { name: vectorstep-reloader }

@@ -15,6 +15,7 @@ database:
 
 pipeline_config_dir: /data/pipelines
 step_library_dir: /data/steps
+context_dir: /data/context     # files a pipeline reads as context.<name>
 
 artifacts:
   dir: /data/artifacts

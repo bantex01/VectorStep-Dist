@@ -50,7 +50,7 @@ spec:
       initContainers:
         - name: init-data-dirs
           image: ghcr.io/bantex01/vectorstep:latest
-          command: ["sh", "-c", "mkdir -p /data/db /data/artifacts /data/logs /data/pipelines /data/steps /data/security_policies /data/sources"]
+          command: ["sh", "-c", "mkdir -p /data/db /data/artifacts /data/logs /data/pipelines /data/steps /data/security_policies /data/sources /data/context"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -122,6 +122,12 @@ spec:
             # - name: steps
             #   mountPath: /data/steps
             #   readOnly: true
+            # Files a pipeline reads as context.<name> (a CSV of VIP customers, a runbook).
+            # Optional, and not watched: they are read when a run starts, so a change needs
+            # no reload. delivery/c-gitops-configmap/apply.sh fills this from <config>/context/.
+            # - name: context
+            #   mountPath: /data/context
+            #   readOnly: true
             # Uncomment to deliver security.shell_steps.allowed scripts (only needed
             # if you enable shell steps — see configmap.example.yaml). Read-only and
             # separate from the pipelines/steps mounts above on purpose: scripts are
@@ -164,6 +170,10 @@ spec:
         # - name: steps
         #   configMap:
         #     name: vectorstep-steps       # kubectl create configmap vectorstep-steps --from-file=./steps/
+        # - name: context
+        #   configMap:
+        #     name: vectorstep-context     # apply.sh <config-dir> creates it from <config-dir>/context/
+        #     optional: true
         # - name: scripts
         #   configMap:
         #     name: vectorstep-shell-scripts   # delivery/shell-scripts.sh apply ./scripts   (or: kubectl create configmap ... --from-file=./scripts/)

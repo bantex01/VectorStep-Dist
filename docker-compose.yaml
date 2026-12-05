@@ -50,6 +50,10 @@ services:
       # database, artifacts, logs — stays in the named volume.
       - ./pipelines:/data/pipelines
       - ./steps:/data/steps
+      # Files a pipeline reads as context.<name> (CSV, JSON, YAML, Markdown, text). Read-only:
+      # the service never writes here, and it is read when a run starts, so an edit on the
+      # host applies to the next run with no restart.
+      - ./context:/data/context:ro
       - vectorstep-data:/data
 
   gateway:
