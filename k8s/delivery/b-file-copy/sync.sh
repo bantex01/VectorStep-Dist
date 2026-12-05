@@ -4,7 +4,7 @@
 #
 #   sync.sh <service|gateway> <local-dir> [namespace]
 #
-#   service  <local-dir> holds   pipelines/  steps/            -> /data/pipelines, /data/steps
+#   service  <local-dir> holds   pipelines/  steps/  context/ -> /data/pipelines, /data/steps, /data/context
 #   gateway  <local-dir> holds   agents/<name>/{agent.yaml,soul.md}  skills/<name>/...
 #                                                              -> /data/agents,   /data/skills
 #
@@ -25,7 +25,7 @@ export COPYFILE_DISABLE=1   # macOS tar: no ._* AppleDouble junk files in the po
 
 target="${1:-}"; src="${2:-}"; ns="${3:-${NAMESPACE:-vectorstep}}"
 case "$target" in
-  service) deploy=deploy/vectorstep;         container=vectorstep;         port=8000;  tokenvar=VECTORSTEP_ADMIN_TOKEN;         dirs="pipelines steps" ;;
+  service) deploy=deploy/vectorstep;         container=vectorstep;         port=8000;  tokenvar=VECTORSTEP_ADMIN_TOKEN;         dirs="pipelines steps context" ;;
   gateway) deploy=deploy/vectorstep-gateway; container=vectorstep-gateway; port=18780; tokenvar=VECTORSTEP_GATEWAY_ADMIN_TOKEN; dirs="agents skills" ;;
   *) sed -n '2,6p' "$0"; exit 2 ;;
 esac
@@ -52,6 +52,9 @@ present=""
 for d in $dirs; do [[ -d "$src/$d" ]] && present="$present $d"; done
 [[ -n "$present" ]] || { echo "nothing to do: $src has none of: $dirs" >&2; exit 0; }
 
+# A volume from before context files existed has no /data/context; make it so the snapshot
+# and the copy below have somewhere to go.
+case " $present " in *" context "*) kx mkdir -p /data/context ;; esac
 snap=/tmp/vs-sync-snapshot.tar
 echo "snapshotting current /data/{${present# }} in the pod"
 # shellcheck disable=SC2086

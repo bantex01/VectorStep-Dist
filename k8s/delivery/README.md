@@ -65,6 +65,8 @@ sidecar `image:` in both patches to the same tag as the main container.
 
 ## Things worth knowing
 
+- **Context files** (files a pipeline reads as `context.<name>`) travel with the service config: route A has no endpoint for them, route B copies `context/` to `/data/context`, and route C builds the `vectorstep-context` ConfigMap from `<config-dir>/context/` (flat, under about 1 MB). They are read when a run starts, so none of this needs a reload.
+
 - **A bad file is rejected on reload, and skipped on restart.** A pipeline that
   fails validation and sits on disk (routes B and C) makes a reload fail with the
   file named; after a pod restart (releases after v0.1.10) the service skips it
