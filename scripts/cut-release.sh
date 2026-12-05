@@ -49,6 +49,7 @@ if [ -z "${CUT_RELEASE_COPY:-}" ]; then
   CUT_RELEASE_COPY=1 CUT_RELEASE_DIR="$_real_dir" exec bash "$_copy" "$@"
 fi
 SCRIPT_DIR="$CUT_RELEASE_DIR"
+rm -f "${BASH_SOURCE[0]}"   # bash keeps the open file readable; this just stops copies piling up
 ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"      # the directory holding all the sibling repos
 OWNER="bantex01"
 
