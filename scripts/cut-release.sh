@@ -30,7 +30,8 @@
 #   - Docker is running, for the arm64 native build (unless --skip-arm64)
 #
 # What it does, in order: roll the CHANGELOGs, then for each repo push the branch, open a PR, wait for
-# CI, merge (merge commit, so your descriptive commits survive). Website and DevDocs first so the
+# CI, merge (merge commit, so your descriptive commits survive). Website, DevDocs and VectorStep-Dist
+# (install/delivery files, if it has commits ahead of main) first so the
 # release-notes link is live; then VectorStep + Gateway back to back; then wait for the tags to match,
 # the images and native builds to finish; then build and upload the arm64 native tarballs locally
 # (publish-native-arm64.sh, which needs Docker); then tag and publish each changed MCP package and wait for it
@@ -39,13 +40,23 @@
 # Needs: git, gh (logged in), python3, npm, curl. Sibling checkouts, as in release-status.sh.
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Run from a private copy. The Dist PR is merged part-way through, and when that PR changes this
+# very file, bash (which reads a script incrementally) would carry on from the wrong offset.
+if [ -z "${CUT_RELEASE_COPY:-}" ]; then
+  _real_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  _copy="$(mktemp "${TMPDIR:-/tmp}/cut-release.XXXXXX")"
+  cp "${BASH_SOURCE[0]}" "$_copy"
+  CUT_RELEASE_COPY=1 CUT_RELEASE_DIR="$_real_dir" exec bash "$_copy" "$@"
+fi
+SCRIPT_DIR="$CUT_RELEASE_DIR"
+rm -f "${BASH_SOURCE[0]}"   # bash keeps the open file readable; this just stops copies piling up
 ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"      # the directory holding all the sibling repos
 OWNER="bantex01"
 
 ENGINE=(VectorStep VectorStep-Gateway)
 DOCS=(VectorStep-Website VectorStep-DevDocs)
 MCP=(VectorStep-Service-MCP VectorStep-Gateway-MCP)
+DIST=(VectorStep-Dist)   # install/delivery files; this repo also holds the release scripts
 
 DRY=0; SKIP_TESTS=0; SKIP_ARM64=0; SKIP_POST=0; VERSION=""
 while [ $# -gt 0 ]; do
@@ -110,14 +121,14 @@ EOF
 
 # ---------------------------------------------------------------------------------------------
 info "0. refresh remotes"
-for r in "${ENGINE[@]}" "${DOCS[@]}" "${MCP[@]}"; do
+for r in "${ENGINE[@]}" "${DOCS[@]}" "${MCP[@]}" "${DIST[@]}"; do
   [ -d "$(repo_path "$r")/.git" ] || die "$r not found at $(repo_path "$r")"
   git_ "$r" fetch --quiet --tags origin || die "git fetch failed in $r"
 done
 
 # which repos have work
 WORK=()
-for r in "${ENGINE[@]}" "${DOCS[@]}" "${MCP[@]}"; do
+for r in "${ENGINE[@]}" "${DOCS[@]}" "${MCP[@]}" "${DIST[@]}"; do
   n="$(ahead_of "$r")"
   if [ "$n" -gt 0 ]; then WORK+=("$r"); fi
 done
@@ -305,10 +316,11 @@ info "7. roll changelogs"
 for r in "${ENGINE[@]}"; do has_work "$r" && roll_changelog "$r" "$VERSION"; done
 for mv in "${MCP_VERSIONS[@]:-}"; do [ -n "$mv" ] && roll_changelog "${mv%%=*}" "${mv#*=}"; done
 
-info "8. docs: website first, so the release-notes link is live"
-for r in "${DOCS[@]}"; do
+info "8. docs and Dist: website first, so the release-notes link is live"
+for r in "${DOCS[@]}" "${DIST[@]}"; do
   has_work "$r" || continue
-  pr="$(checks_then_merge_prepare "$r" "Release notes and docs for ${VERSION:-the next release}")"
+  case "$r" in VectorStep-Dist) title="Install and delivery files for ${VERSION:-the next release}";; *) title="Release notes and docs for ${VERSION:-the next release}";; esac
+  pr="$(checks_then_merge_prepare "$r" "$title")"
   merge_pr "$r" "$pr"; ok "$r merged (#$pr)"
 done
 if has_work VectorStep-Website; then watch_workflow VectorStep-Website deploy.yml main; ok "website deployed"; fi
