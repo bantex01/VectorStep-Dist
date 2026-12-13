@@ -8,6 +8,8 @@
 #   scripts/cut-release.sh --skip-tests         # skip the local test runs (CI still runs them on the PRs)
 #   scripts/cut-release.sh --skip-post          # release without a LinkedIn draft (normally one is required)
 #   scripts/cut-release.sh --skip-arm64         # don't build/upload the arm64 native tarballs (run publish-native-arm64.sh later)
+#   VS_CLUSTER_KUBECTL="kubectl --context prod" scripts/cut-release.sh --upgrade-cluster
+#                                               # after the release, restart the cluster's pods onto it (upgrade-cluster.sh)
 #
 # The working model (see RELEASING.md, "Definition of done" and "Cutting a release"):
 #   * During a session, work is committed LOCALLY on a branch (never main), as you, with the
@@ -58,15 +60,16 @@ DOCS=(VectorStep-Website VectorStep-DevDocs)
 MCP=(VectorStep-Service-MCP VectorStep-Gateway-MCP)
 DIST=(VectorStep-Dist)   # install/delivery files; this repo also holds the release scripts
 
-DRY=0; SKIP_TESTS=0; SKIP_ARM64=0; SKIP_POST=0; VERSION=""
+DRY=0; SKIP_TESTS=0; SKIP_ARM64=0; SKIP_POST=0; UPGRADE_CLUSTER=0; VERSION=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1 ;;
     --skip-tests) SKIP_TESTS=1 ;;
     --skip-arm64) SKIP_ARM64=1 ;;
     --skip-post) SKIP_POST=1 ;;
+    --upgrade-cluster) UPGRADE_CLUSTER=1 ;;
     --version) VERSION="${2:-}"; shift ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$SCRIPT_DIR/cut-release.sh"; exit 0 ;;   # not $0: the private copy is already deleted
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -81,6 +84,8 @@ die()  { echo "error: $*" >&2; exit 1; }
 command -v gh >/dev/null || die "gh (GitHub CLI) not found"
 command -v python3 >/dev/null || die "python3 not found"
 gh auth status >/dev/null 2>&1 || die "gh is not logged in"
+[ "$UPGRADE_CLUSTER" = 0 ] || [ -n "${VS_CLUSTER_KUBECTL:-}" ] \
+  || die "--upgrade-cluster needs VS_CLUSTER_KUBECTL set to the cluster's kubectl command (see scripts/upgrade-cluster.sh)"
 
 repo_path() { echo "$ROOT/$1"; }
 git_() { local r="$1"; shift; git -C "$(repo_path "$r")" "$@"; }
@@ -258,6 +263,7 @@ done
 [ "$ENGINE_RELEASE" = 1 ] && echo "  engine release: v$VERSION (VectorStep + Gateway)"
 [ "$ENGINE_RELEASE" = 1 ] && [ "$SKIP_ARM64" = 0 ] && echo "  arm64 native tarballs: built locally and uploaded to VectorStep-Dist v$VERSION"
 for mv in "${MCP_VERSIONS[@]:-}"; do [ -n "$mv" ] && echo "  MCP release: ${mv%%=*} v${mv#*=} (tag, then PyPI)"; done
+[ "$ENGINE_RELEASE" = 1 ] && [ "$UPGRADE_CLUSTER" = 1 ] && echo "  cluster: restart vectorstep-gateway, then vectorstep, and check they run v$VERSION (cuts off any run in flight)"
 
 if [ ${#ERRORS[@]} -gt 0 ]; then
   echo; echo "NOT READY: ${#ERRORS[@]} problem(s):"; printf '  - %s\n' "${ERRORS[@]}"; exit 1
@@ -371,7 +377,15 @@ done
 trap - EXIT   # everything that can stop a merged release has passed
 info "11. final check"
 "$SCRIPT_DIR/release-status.sh" || echo "release-status.sh reported problems; read its summary above"
-echo; echo "Released. Next: upgrade the cluster images, then use any new pipeline options."
+if [ "$ENGINE_RELEASE" = 1 ] && [ "$UPGRADE_CLUSTER" = 1 ]; then
+  info "12. upgrade the cluster"
+  # The release is already merged and tagged, so a failure here is reported, not fatal.
+  "$SCRIPT_DIR/upgrade-cluster.sh" "$VERSION" \
+    || echo "  WARN: the cluster upgrade failed; the release itself is done. Fix the cause, then run: scripts/upgrade-cluster.sh $VERSION"
+  echo; echo "Released. Next: use any new pipeline options."
+else
+  echo; echo "Released. Next: upgrade the cluster images (scripts/upgrade-cluster.sh $VERSION), then use any new pipeline options."
+fi
 if [ "$ENGINE_RELEASE" = 1 ] && [ "$SKIP_POST" = 0 ] && [ -s "$POST" ]; then
   echo; echo "==> LinkedIn post (copied to the clipboard; attach a screenshot if the draft mentions one):"; echo
   post_text
