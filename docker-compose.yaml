@@ -54,6 +54,8 @@ services:
       # the service never writes here, and it is read when a run starts, so an edit on the
       # host applies to the next run with no restart.
       - ./context:/data/context:ro
+      # Eval sets (`vectorstep eval run`). Read at startup and on POST /reload.
+      - ./evals:/data/evals:ro
       - vectorstep-data:/data
 
   gateway:

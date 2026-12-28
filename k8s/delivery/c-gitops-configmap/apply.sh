@@ -11,6 +11,7 @@
 #   <config-dir>/skills/<name>/SKILL.md (+ any nested files, scripts keep +x)
 #                                          -> ConfigMap vectorstep-skills (one <name>.tar.gz per skill)
 #   <config-dir>/context/*                 -> ConfigMap vectorstep-context (files a pipeline reads as context.<name>)
+#   <config-dir>/evals/*.{yaml,yml}        -> ConfigMap vectorstep-evals (eval sets)
 # plus ConfigMap vectorstep-reloader from reloader.py (kept in step with this repo).
 #
 # Skills are directories, and ConfigMap keys cannot contain '/', so each skill is
@@ -52,9 +53,13 @@ apply_cm() {  # apply_cm <name> <dir-with-files> [vectorstep|gateway]  (3rd arg:
   fi
 }
 
-mkdir -p "$stage/pipelines" "$stage/steps" "$stage/agents" "$stage/skills" "$stage/context"
+mkdir -p "$stage/pipelines" "$stage/steps" "$stage/agents" "$stage/skills" "$stage/context" "$stage/evals"
 [[ -d "$src/pipelines" ]] && cp "$src"/pipelines/*.yaml "$stage/pipelines/" 2>/dev/null || true
 [[ -d "$src/steps" ]]     && cp "$src"/steps/*.yaml     "$stage/steps/"     2>/dev/null || true
+if [[ -d "$src/evals" ]]; then
+  cp "$src"/evals/*.yaml "$stage/evals/" 2>/dev/null || true
+  cp "$src"/evals/*.yml  "$stage/evals/" 2>/dev/null || true
+fi
 if [[ -d "$src/agents" ]]; then
   for d in "$src"/agents/*/; do
     [[ -f "$d/agent.yaml" ]] || continue; n="$(basename "$d")"
@@ -86,7 +91,7 @@ pack_skills() {  # pack_skills <skills-dir> <out-dir>: one deterministic <name>.
 [[ -d "$src/context" ]] && pack_context "$src/context" "$stage/context"
 # kubectl refuses an empty --from-file directory; a placeholder keeps the
 # ConfigMap valid and is ignored by the loaders (not .yaml / .agent.yaml).
-for d in pipelines steps agents skills context; do
+for d in pipelines steps agents skills context evals; do
   [[ -n "$(ls -A "$stage/$d")" ]] || echo "# placeholder — no $d in git" > "$stage/$d/.placeholder"
 done
 
@@ -99,6 +104,15 @@ apply_cm vectorstep-skills    "$stage/skills"    gateway
 # No third argument: context files are read at run start, so a change here must not make the
 # script wait for a reload that will never come.
 apply_cm vectorstep-context   "$stage/context"
+# Eval sets need a reload, but a Deployment patched before they existed doesn't watch them, and
+# waiting for that sidecar would time out. So only wait when it does.
+evals_reload=""
+if k get deploy vectorstep -o jsonpath='{.spec.template.spec.containers[*].env[?(@.name=="WATCH_DIRS")].value}' 2>/dev/null | grep -q /data/evals; then
+  evals_reload=vectorstep
+elif [[ -d "$src/evals" ]] && k get deploy vectorstep >/dev/null 2>&1; then
+  echo "WARNING: deploy/vectorstep does not watch /data/evals, so it won't see evals/. Re-apply service-patch.yaml." >&2
+fi
+apply_cm vectorstep-evals     "$stage/evals"     "$evals_reload"
 
 if [[ "$changed_vectorstep$changed_gateway" == 00 ]]; then echo "no changes — nothing to reload"; exit 0; fi
 [[ "${WAIT:-1}" == 1 ]] || { echo "applied; the sidecars will reload after the ConfigMaps sync (typically 1-2 min)"; exit 0; }

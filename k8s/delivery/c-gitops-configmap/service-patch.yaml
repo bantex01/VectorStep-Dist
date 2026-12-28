@@ -9,6 +9,8 @@
 # ConfigMap, mounted at /data/context. It is `optional`, so an install that has none still
 # starts, and it is deliberately NOT in WATCH_DIRS: the files are read when a run starts.
 # Set `context_dir: /data/context` in the service config (configmap.example.yaml has it).
+# Eval sets come from the vectorstep-evals ConfigMap (also `optional`), mounted at /data/evals. Set
+# `eval_sets_dir: /data/evals` in the service config. They are watched: a change reloads.
 # Also set `writes_enabled: false` in the service's config.yaml: the mounts are
 # read-only, so the write API can't work, and this makes it say so clearly.
 #
@@ -22,12 +24,13 @@ spec:
             - { name: pipelines, mountPath: /data/pipelines, readOnly: true }
             - { name: steps, mountPath: /data/steps, readOnly: true }
             - { name: context, mountPath: /data/context, readOnly: true }
+            - { name: evals, mountPath: /data/evals, readOnly: true }
         - name: config-reloader
           image: ghcr.io/bantex01/vectorstep:latest
           command: ["python", "/reloader/reloader.py"]
           env:
             - { name: PYTHONDONTWRITEBYTECODE, value: "1" }
-            - { name: WATCH_DIRS, value: "/data/pipelines,/data/steps" }
+            - { name: WATCH_DIRS, value: "/data/pipelines,/data/steps,/data/evals" }
             - { name: RELOAD_URL, value: "http://localhost:8000/reload" }   # https://... if the service terminates TLS
             - { name: INTERVAL, value: "10" }
             - name: ADMIN_TOKEN
@@ -42,6 +45,7 @@ spec:
           volumeMounts:
             - { name: pipelines, mountPath: /data/pipelines, readOnly: true }
             - { name: steps, mountPath: /data/steps, readOnly: true }
+            - { name: evals, mountPath: /data/evals, readOnly: true }
             - { name: reloader, mountPath: /reloader, readOnly: true }
       volumes:
         - name: pipelines
@@ -50,5 +54,7 @@ spec:
           configMap: { name: vectorstep-steps }
         - name: context
           configMap: { name: vectorstep-context, optional: true }
+        - name: evals
+          configMap: { name: vectorstep-evals, optional: true }
         - name: reloader
           configMap: { name: vectorstep-reloader }

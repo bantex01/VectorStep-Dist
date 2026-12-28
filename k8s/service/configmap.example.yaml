@@ -67,6 +67,10 @@ data:
     # run starts. See https://vectorstep.io/docs/concepts/context-files/.
     context_dir: /data/context
 
+    # Eval sets (`vectorstep eval run`), read at startup and on reload.
+    # See https://vectorstep.io/docs/operations/evals/.
+    eval_sets_dir: /data/evals
+
     artifacts:
       dir: /data/artifacts
 
