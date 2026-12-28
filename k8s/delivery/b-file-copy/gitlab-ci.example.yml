@@ -28,7 +28,7 @@ deploy-service:
     - ./ci/sync.sh service config
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes: [config/pipelines/**/*, config/steps/**/*]
+      changes: [config/pipelines/**/*, config/steps/**/*, config/context/**/*, config/evals/**/*]
   resource_group: vectorstep
 
 deploy-gateway:

@@ -66,6 +66,7 @@ sidecar `image:` in both patches to the same tag as the main container.
 ## Things worth knowing
 
 - **Context files** (files a pipeline reads as `context.<name>`) travel with the service config: route A has no endpoint for them, route B copies `context/` to `/data/context`, and route C builds the `vectorstep-context` ConfigMap from `<config-dir>/context/` (flat, under about 1 MB). They are read when a run starts, so none of this needs a reload.
+- **Eval sets** travel the same way: route A has no endpoint for them, route B copies `evals/` to `/data/evals`, and route C builds the `vectorstep-evals` ConfigMap from `<config-dir>/evals/`. Unlike context files they need a reload, which routes B and C do. On an existing route C install, re-apply `service-patch.yaml` first.
 
 - **A bad file is rejected on reload, and skipped on restart.** A pipeline that
   fails validation and sits on disk (routes B and C) makes a reload fail with the
