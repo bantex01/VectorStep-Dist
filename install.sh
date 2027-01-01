@@ -250,6 +250,13 @@ if [ "$NATIVE" = 1 ]; then
       rm -rf "${root:?}/migrations" && cp -a "$top/migrations" "$root/migrations"
       cp "$top/alembic.ini" "$root/alembic.ini"
     fi
+    # Keep every sample on disk, including the ones never seeded into the live
+    # directories (sources, security policies, scripts). The container images
+    # have them at /app/samples; this is the native equivalent. Replaced on
+    # upgrade: it is a reference copy, not somewhere to edit.
+    if [ -d "$top/samples" ]; then
+      rm -rf "${root:?}/samples" && cp -a "$top/samples" "$root/samples"
+    fi
     chown -R "$NATIVE_USER:$NATIVE_USER" "$root"
 
     cp "$top/systemd/$unit" "/etc/systemd/system/$unit"
@@ -269,7 +276,8 @@ if [ "$NATIVE" = 1 ]; then
     set_env_var "$env_file" VECTORSTEP_VERSION "$(cat "$top/VERSION")"
     set_env_var "$env_file" VECTORSTEP_INSTALL_METHOD native
     set_env_var "$env_file" VECTORSTEP_TELEMETRY_STATE_DIR "$VARLIB/$(basename "$root")"
-    carry_telemetry_optout "$env_file"
+    # >&2: this function's stdout is captured by the caller as the staging dir.
+    carry_telemetry_optout "$env_file" >&2
     chown "root:$NATIVE_USER" "$env_file"; chmod 640 "$env_file"
 
     echo "$top"
@@ -454,6 +462,7 @@ EOF
   echo "    Eval sets    : $VARLIB/vectorstep/evals"
   [ "$WITH_GATEWAY" = 1 ] && echo "    Agents       : $VARLIB/vectorstep-gateway/agents"
   [ "$WITH_GATEWAY" = 1 ] && echo "    Skills       : $VARLIB/vectorstep-gateway/skills"
+  echo "    Samples      : $OPT/vectorstep/samples  (copy from here; replaced on upgrade)"
   echo "    Manage with  : systemctl status|restart|stop vectorstep vectorstep-gateway"
   echo "    Logs         : journalctl -u vectorstep -f"
   echo "    Upgrade with : re-run this installer with --native"

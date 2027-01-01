@@ -60,6 +60,10 @@ build may lag a fresh release by a bit** (`SPEC-native-linux-install.md`
 §12.1) — if a given version has no arm64 asset yet, the installer says so and
 suggests the container path instead.
 
+Every sample is kept under `/opt/vectorstep/vectorstep/samples` (and
+`/opt/vectorstep/vectorstep-gateway/samples`), including the sources, security
+policies and scripts that are never copied into the live directories.
+
 ```sh
 # Upgrade: re-run the same command. Binaries are replaced; config, state, and
 # the Gateway token are left alone.
